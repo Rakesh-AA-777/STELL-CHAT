@@ -1,0 +1,378 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1e1f22">
+  <meta name="description" content="StellChat — a deep-space messenger where every signal travels at the speed of light.">
+  <title>StellChat — Deep Space Mission Control</title>
+  <link rel="stylesheet" href="./style.css">
+
+  <!--
+    Script order is intentional:
+    1. Astronomy Engine exposes the global Astronomy API.
+    2. physics.js builds the live distance / light-time model.
+    3. ai-engine.js provides the cloud relay and local fallback.
+    4. app.js connects the interface, transit simulation, and radar.
+  -->
+  <script defer src="https://cdn.jsdelivr.net/npm/astronomy-engine@2.1.19/astronomy.browser.min.js"></script>
+  <script defer src="./physics.js"></script>
+  <script defer src="./ai-engine.js"></script>
+  <script defer src="./app.js"></script>
+</head>
+<body>
+  <div class="app-shell" id="app-shell">
+    <aside class="sidebar" id="channel-sidebar" aria-label="Space communication channels">
+      <div class="sidebar-brand">
+        <a class="brand-lockup" href="#mission-control" aria-label="StellChat home">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 40 40" role="img" aria-hidden="true">
+              <circle cx="20" cy="20" r="4" fill="currentColor"></circle>
+              <ellipse cx="20" cy="20" rx="16" ry="7" fill="none" stroke="currentColor" stroke-width="1.5" transform="rotate(-28 20 20)"></ellipse>
+              <circle cx="32.4" cy="12.2" r="2" fill="currentColor"></circle>
+            </svg>
+          </span>
+          <span class="brand-wordmark">
+            <strong>STELLCHAT</strong>
+            <small>DEEP SPACE NETWORK</small>
+          </span>
+        </a>
+        <button class="icon-button sidebar-close" id="sidebar-close" type="button" aria-label="Close channel sidebar" title="Close channels">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"></path></svg>
+        </button>
+      </div>
+
+      <div class="network-card" aria-label="Network status">
+        <div class="network-card-top">
+          <span class="eyebrow">NETWORK STATUS</span>
+          <span class="status-dot status-dot-live" id="network-status-dot" aria-hidden="true"></span>
+        </div>
+        <div class="network-status-line">
+          <strong id="network-status-label">SIGNAL NOMINAL</strong>
+          <span class="network-pulse" aria-hidden="true"></span>
+        </div>
+        <div class="network-card-bottom">
+          <span>RELAY <b id="relay-status-label">CLOUD</b></span>
+          <span id="network-clock">--:--:-- UTC</span>
+        </div>
+      </div>
+
+      <nav class="channel-nav" aria-label="Mission channels">
+        <section class="channel-group" aria-labelledby="group-local-label">
+          <h2 class="channel-group-heading" id="group-local-label">LOCAL &amp; ORBITAL</h2>
+          <button class="channel-button is-active" type="button" data-channel="earth" aria-current="page">
+            <span class="channel-icon channel-icon-earth" aria-hidden="true">◎</span>
+            <span class="channel-copy"><strong>Earth</strong><small>Mission Control</small></span>
+            <span class="channel-meta"><span class="delay-badge" data-rtt="earth">0.00s</span><span class="unread-badge" data-unread="earth" hidden>0</span></span>
+          </button>
+          <button class="channel-button" type="button" data-channel="iss">
+            <span class="channel-icon channel-icon-iss" aria-hidden="true">⌁</span>
+            <span class="channel-copy"><strong>ISS</strong><small>Low Earth Orbit</small></span>
+            <span class="channel-meta"><span class="delay-badge" data-rtt="iss">—</span><span class="unread-badge" data-unread="iss" hidden>0</span></span>
+          </button>
+          <button class="channel-button" type="button" data-channel="moon">
+            <span class="channel-icon channel-icon-moon" aria-hidden="true">◐</span>
+            <span class="channel-copy"><strong>The Moon</strong><small>Artemis Base</small></span>
+            <span class="channel-meta"><span class="delay-badge" data-rtt="moon">—</span><span class="unread-badge" data-unread="moon" hidden>0</span></span>
+          </button>
+        </section>
+
+        <section class="channel-group" aria-labelledby="group-inner-label">
+          <h2 class="channel-group-heading" id="group-inner-label">INNER SYSTEM &amp; OBSERVATORIES</h2>
+          <button class="channel-button" type="button" data-channel="sun">
+            <span class="channel-icon channel-icon-sun" aria-hidden="true">☼</span>
+            <span class="channel-copy"><strong>The Sun</strong><small>Parker Solar Probe</small></span>
+            <span class="channel-meta"><span class="delay-badge" data-rtt="sun">—</span><span class="unread-badge" data-unread="sun" hidden>0</span></span>
+          </button>
+          <button class="channel-button" type="button" data-channel="mercury">
+            <span class="channel-icon" aria-hidden="true">●</span>
+            <span class="channel-copy"><strong>Mercury</strong><small>Inner planet</small></span>
+            <span class="channel-meta"><span class="delay-badge" data-rtt="mercury">—</span><span class="unread-badge" data-unread="mercury" hidden>0</span></span>
+          </button>
+          <button class="channel-button" type="button" data-channel="venus">
+            <span class="channel-icon" aria-hidden="true">●</span>
+            <span class="channel-copy"><strong>Venus</strong><small>Inner planet</small></span>
+            <span class="channel-meta"><span class="delay-badge" data-rtt="venus">—</span><span class="unread-badge" data-unread="venus" hidden>0</span></span>
+          </button>
+          <button class="channel-button" type="button" data-channel="mars">
+            <span class="channel-icon channel-icon-mars" aria-hidden="true">●</span>
+            <span class="channel-copy"><strong>Mars</strong><small>Red planet</small></span>
+            <span class="channel-meta"><span class="delay-badge" data-rtt="mars">—</span><span class="unread-badge" data-unread="mars" hidden>0</span></span>
+          </button>
+          <button class="channel-button" type="button" data-channel="jwst">
+            <span class="channel-icon channel-icon-jwst" aria-hidden="true">✳</span>
+            <span class="channel-copy"><strong>JWST</strong><small>Sun–Earth L2</small></span>
+            <span class="channel-meta"><span class="delay-badge" data-rtt="jwst">—</span><span class="unread-badge" data-unread="jwst" hidden>0</span></span>
+          </button>
+        </section>
+
+        <section class="channel-group" aria-labelledby="group-outer-label">
+          <h2 class="channel-group-heading" id="group-outer-label">OUTER SYSTEM</h2>
+          <button class="channel-button" type="button" data-channel="jupiter">
+            <span class="channel-icon channel-icon-jupiter" aria-hidden="true">◉</span>
+            <span class="channel-copy"><strong>Jupiter</strong><small>Gas giant</small></span>
+            <span class="channel-meta"><span class="delay-badge" data-rtt="jupiter">—</span><span class="unread-badge" data-unread="jupiter" hidden>0</span></span>
+          </button>
+          <button class="channel-button" type="button" data-channel="saturn">
+            <span class="channel-icon channel-icon-saturn" aria-hidden="true">⦿</span>
+            <span class="channel-copy"><strong>Saturn</strong><small>Ringed giant</small></span>
+            <span class="channel-meta"><span class="delay-badge" data-rtt="saturn">—</span><span class="unread-badge" data-unread="saturn" hidden>0</span></span>
+          </button>
+          <button class="channel-button" type="button" data-channel="uranus">
+            <span class="channel-icon" aria-hidden="true">●</span>
+            <span class="channel-copy"><strong>Uranus</strong><small>Ice giant</small></span>
+            <span class="channel-meta"><span class="delay-badge" data-rtt="uranus">—</span><span class="unread-badge" data-unread="uranus" hidden>0</span></span>
+          </button>
+          <button class="channel-button" type="button" data-channel="neptune">
+            <span class="channel-icon channel-icon-neptune" aria-hidden="true">●</span>
+            <span class="channel-copy"><strong>Neptune</strong><small>Ice giant</small></span>
+            <span class="channel-meta"><span class="delay-badge" data-rtt="neptune">—</span><span class="unread-badge" data-unread="neptune" hidden>0</span></span>
+          </button>
+          <button class="channel-button" type="button" data-channel="pluto">
+            <span class="channel-icon" aria-hidden="true">◌</span>
+            <span class="channel-copy"><strong>Pluto</strong><small>Dwarf planet</small></span>
+            <span class="channel-meta"><span class="delay-badge" data-rtt="pluto">—</span><span class="unread-badge" data-unread="pluto" hidden>0</span></span>
+          </button>
+        </section>
+
+        <section class="channel-group" aria-labelledby="group-interstellar-label">
+          <h2 class="channel-group-heading" id="group-interstellar-label">INTERSTELLAR SPACE</h2>
+          <button class="channel-button" type="button" data-channel="voyager1">
+            <span class="channel-icon channel-icon-voyager" aria-hidden="true">➤</span>
+            <span class="channel-copy"><strong>Voyager 1</strong><small>Interstellar probe</small></span>
+            <span class="channel-meta"><span class="delay-badge" data-rtt="voyager1">—</span><span class="unread-badge" data-unread="voyager1" hidden>0</span></span>
+          </button>
+          <button class="channel-button" type="button" data-channel="voyager2">
+            <span class="channel-icon channel-icon-voyager" aria-hidden="true">➤</span>
+            <span class="channel-copy"><strong>Voyager 2</strong><small>Interstellar probe</small></span>
+            <span class="channel-meta"><span class="delay-badge" data-rtt="voyager2">—</span><span class="unread-badge" data-unread="voyager2" hidden>0</span></span>
+          </button>
+        </section>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="operator-avatar" aria-hidden="true">MC</div>
+        <div class="operator-copy"><strong>Mission Control</strong><small>Earth · Sol System</small></div>
+        <span class="operator-presence" title="Online" aria-label="Online"></span>
+      </div>
+    </aside>
+
+    <main class="main-panel" id="mission-control">
+      <header class="topbar">
+        <div class="topbar-leading">
+          <button class="icon-button mobile-menu-button" id="sidebar-open" type="button" aria-label="Open channel sidebar" aria-controls="channel-sidebar" aria-expanded="false" title="Open channels">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"></path></svg>
+          </button>
+          <div class="active-channel-heading">
+            <div class="active-channel-title-row">
+              <span class="active-channel-symbol" id="active-channel-symbol" aria-hidden="true">◎</span>
+              <h1 id="active-channel-name">Earth</h1>
+              <span class="channel-title-divider" aria-hidden="true">/</span>
+              <span id="active-channel-subtitle">Mission Control</span>
+            </div>
+            <p id="active-channel-description">Local loop · No propagation delay</p>
+          </div>
+        </div>
+
+        <div class="topbar-actions">
+          <div class="speed-control" aria-label="Signal speed selection">
+            <span class="speed-control-label">SIGNAL SPEED</span>
+            <div class="speed-segment" role="group" aria-label="Choose signal speed">
+              <button class="speed-option is-selected" type="button" data-speed="1" aria-pressed="true">1×</button>
+              <button class="speed-option" type="button" data-speed="1000" aria-pressed="false">1,000×</button>
+              <button class="speed-option" type="button" data-speed="10000" aria-pressed="false">10,000×</button>
+            </div>
+          </div>
+          <span class="topbar-divider" aria-hidden="true"></span>
+          <button class="icon-button audio-toggle" id="audio-toggle" type="button" aria-label="Unmute telemetry sounds" aria-pressed="false" title="Telemetry audio: muted">
+            <svg class="audio-icon-muted" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h4l5 4V6l-5 4H4Z"></path><path d="m17 9 5 6m0-6-5 6"></path></svg>
+            <svg class="audio-icon-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h4l5 4V6l-5 4H4Z"></path><path d="M16 9a5 5 0 0 1 0 6m3-9a9 9 0 0 1 0 12"></path></svg>
+          </button>
+          <button class="config-button" id="ai-config-button" type="button" aria-haspopup="dialog" aria-controls="ai-config-modal">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z"></path><path d="m19.4 15 .1.1a1.7 1.7 0 0 1-2.4 2.4l-.1-.1a1.7 1.7 0 0 0-2.9 1.2v.2a1.7 1.7 0 0 1-3.4 0v-.2a1.7 1.7 0 0 0-2.9-1.2l-.1.1a1.7 1.7 0 0 1-2.4-2.4l.1-.1a1.7 1.7 0 0 0-1.2-2.9H4a1.7 1.7 0 0 1 0-3.4h.2a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a1.7 1.7 0 0 1 2.4-2.4l.1.1a1.7 1.7 0 0 0 2.9-1.2V2a1.7 1.7 0 0 1 3.4 0v.2a1.7 1.7 0 0 0 2.9 1.2l.1-.1a1.7 1.7 0 0 1 2.4 2.4l-.1.1a1.7 1.7 0 0 0 1.2 2.9h.2a1.7 1.7 0 0 1 0 3.4h-.2a1.7 1.7 0 0 0-1.2 2.9Z"></path></svg>
+            <span>AI Config</span>
+          </button>
+        </div>
+      </header>
+
+      <div class="workspace-grid">
+        <section class="chat-panel" aria-label="Mission channel conversation">
+          <div class="chat-feed-header">
+            <div>
+              <span class="eyebrow">SECURE COMMUNICATION CHANNEL</span>
+              <p>Messages propagate at <strong>299,792.458 km/s</strong>.</p>
+            </div>
+            <div class="feed-session-state"><span class="status-dot status-dot-live" aria-hidden="true"></span><span id="session-state-label">CHANNEL OPEN</span></div>
+          </div>
+
+          <div class="message-feed" id="message-feed" role="log" aria-live="polite" aria-relevant="additions text">
+            <div class="feed-date-divider"><span>MISSION LOG INITIATED</span></div>
+            <article class="welcome-card" id="welcome-card">
+              <div class="welcome-icon" aria-hidden="true">
+                <svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="5" fill="currentColor"></circle><ellipse cx="24" cy="24" rx="20" ry="9" fill="none" stroke="currentColor" stroke-width="1.5" transform="rotate(-24 24 24)"></ellipse><circle cx="41" cy="16" r="2.5" fill="currentColor"></circle></svg>
+              </div>
+              <span class="eyebrow">WELCOME TO STELLCHAT</span>
+              <h2>Space is vast. Your messages have to cross it.</h2>
+              <p>Choose a destination, send a transmission, and watch the signal make its journey. Every channel has its own light-time delay and mission personality.</p>
+              <div class="welcome-facts">
+                <span><b>01</b> Select a destination</span>
+                <span><b>02</b> Transmit your message</span>
+                <span><b>03</b> Watch the light-time journey</span>
+              </div>
+            </article>
+          </div>
+
+          <div class="transit-panel" id="transit-panel" hidden aria-live="polite">
+            <div class="transit-topline">
+              <div class="transit-state-copy">
+                <span class="transit-indicator" aria-hidden="true"></span>
+                <strong id="transit-phase-label">UPLINK IN PROGRESS</strong>
+              </div>
+              <span class="transit-percent" id="transit-percent">0%</span>
+            </div>
+            <div class="transit-track" role="progressbar" id="transit-progress" aria-label="Signal transit progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+              <div class="transit-track-fill" id="transit-progress-fill"></div>
+              <span class="transit-photon" id="transit-photon" aria-hidden="true"></span>
+            </div>
+            <div class="transit-bottomline">
+              <span id="transit-route-label">EARTH → DESTINATION</span>
+              <span id="transit-detail-label">Calculating propagation path…</span>
+            </div>
+          </div>
+
+          <form class="composer" id="message-form" autocomplete="off">
+            <label class="sr-only" for="message-input">Message to the selected destination</label>
+            <div class="composer-input-wrap">
+              <textarea id="message-input" name="message" rows="1" maxlength="4000" placeholder="Transmit a message to Earth…" aria-describedby="composer-hint"></textarea>
+              <div class="composer-bottomline">
+                <span id="composer-hint"><kbd>Enter</kbd> to transmit <span class="hint-separator">·</span> <kbd>Shift + Enter</kbd> for a new line</span>
+                <span class="character-count" id="character-count">0 / 4000</span>
+              </div>
+            </div>
+            <button class="send-button" id="send-button" type="submit" aria-label="Transmit message">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m21 3-7.2 18-3.9-7.9L2 9.2 21 3Z"></path><path d="M9.9 13.1 21 3"></path></svg>
+              <span>TRANSMIT</span>
+            </button>
+          </form>
+          <div class="chat-footnote"><span class="lock-symbol" aria-hidden="true">◈</span> LOCAL SESSION <span class="footnote-dot">·</span> HISTORY SAVED ON THIS DEVICE</div>
+        </section>
+
+        <aside class="telemetry-panel" id="telemetry-panel" aria-label="Live signal telemetry">
+          <div class="telemetry-panel-header">
+            <div>
+              <span class="eyebrow">FLIGHT INSTRUMENTS</span>
+              <h2>Signal Telemetry</h2>
+            </div>
+            <span class="live-tag"><span class="status-dot status-dot-live" aria-hidden="true"></span> LIVE</span>
+          </div>
+
+          <section class="radar-card" aria-labelledby="radar-title">
+            <div class="panel-section-heading">
+              <div><span class="eyebrow">VISUAL TRACKING</span><h3 id="radar-title">Orbital Radar</h3></div>
+              <span class="radar-mode-label" id="radar-mode-label">HELIOCENTRIC</span>
+            </div>
+            <div class="radar-canvas-wrap">
+              <canvas id="signal-radar" width="720" height="560" aria-label="Animated top-down signal radar showing Earth, the destination, and the radio packet path">
+                A live orbital signal radar is available in browsers that support HTML canvas.
+              </canvas>
+              <div class="radar-corner-label radar-label-top-left">SOL / XY</div>
+              <div class="radar-corner-label radar-label-bottom-right" id="radar-scale-label">NOT TO SCALE</div>
+            </div>
+            <div class="radar-legend">
+              <span><i class="legend-dot legend-earth"></i> EARTH</span>
+              <span><i class="legend-dot legend-target"></i> TARGET</span>
+              <span><i class="legend-dot legend-photon"></i> SIGNAL</span>
+            </div>
+          </section>
+
+          <section class="telemetry-readout" aria-labelledby="readout-title">
+            <div class="panel-section-heading compact-heading">
+              <div><span class="eyebrow">LIVE NAVIGATION DATA</span><h3 id="readout-title">Propagation</h3></div>
+              <span class="readout-updated" id="telemetry-updated">UPDATING</span>
+            </div>
+            <div class="primary-metric">
+              <span class="metric-label">EARTH → TARGET DISTANCE</span>
+              <strong id="telemetry-distance-km">— <small>km</small></strong>
+              <span class="metric-subvalue" id="telemetry-distance-au">— AU</span>
+            </div>
+            <div class="metric-grid">
+              <div class="metric-cell">
+                <span class="metric-label">ONE-WAY LIGHT TIME</span>
+                <strong id="telemetry-one-way">—</strong>
+              </div>
+              <div class="metric-cell metric-cell-accent">
+                <span class="metric-label">ROUND-TRIP (RTT)</span>
+                <strong id="telemetry-rtt">—</strong>
+              </div>
+              <div class="metric-cell">
+                <span class="metric-label">RELATIVE VELOCITY</span>
+                <strong id="telemetry-velocity">—</strong>
+              </div>
+              <div class="metric-cell">
+                <span class="metric-label">SIGNAL SPEED</span>
+                <strong id="telemetry-speed">1× c</strong>
+              </div>
+            </div>
+          </section>
+
+          <section class="environment-card" aria-labelledby="environment-title">
+            <div class="environment-heading"><span class="eyebrow">MISSION ENVIRONMENT</span><span class="environment-icon" aria-hidden="true">⌖</span></div>
+            <h3 id="environment-title">Orbital Conditions</h3>
+            <p id="telemetry-environment">Earth local network. Signal path is nominal and propagation delay is negligible.</p>
+            <div class="environment-meta"><span>REFERENCE FRAME</span><strong id="telemetry-reference-frame">EARTH-CENTERED</strong></div>
+          </section>
+
+          <div class="telemetry-footer">
+            <span class="telemetry-footer-mark" aria-hidden="true">✳</span>
+            <span>STELLCHAT FLIGHT SYSTEMS <b>·</b> <span id="telemetry-timestamp">--:--:--</span></span>
+          </div>
+        </aside>
+      </div>
+    </main>
+  </div>
+
+  <div class="sidebar-scrim" id="sidebar-scrim" hidden></div>
+
+  <dialog class="config-dialog" id="ai-config-modal" aria-labelledby="config-title" aria-describedby="config-description">
+    <form class="config-dialog-inner" id="ai-config-form">
+      <div class="dialog-header">
+        <div class="dialog-title-lockup">
+          <span class="dialog-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M12 3 3.8 7.5v9L12 21l8.2-4.5v-9L12 3Z"></path><path d="m8 12 2.5 2.5L16.5 8"></path></svg>
+          </span>
+          <div><span class="eyebrow">STELLCHAT SYSTEMS</span><h2 id="config-title">AI Configuration</h2></div>
+        </div>
+        <button class="icon-button dialog-close" id="config-close" type="button" aria-label="Close AI configuration">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"></path></svg>
+        </button>
+      </div>
+
+      <p class="config-intro" id="config-description">StellChat uses its hosted cloud relay by default. No key or setup is needed to start communicating.</p>
+
+      <div class="relay-option is-current" id="cloud-relay-option">
+        <div class="relay-option-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 18h10a4 4 0 0 0 .5-8A6 6 0 0 0 6 9a4.5 4.5 0 0 0 1 9Z"></path></svg></div>
+        <div class="relay-option-copy"><strong>StellChat Cloud Relay</strong><span>Default · Ready to use · No API key required</span></div>
+        <span class="relay-current-label" id="relay-current-label">ACTIVE</span>
+      </div>
+
+      <div class="config-divider"><span>OR USE YOUR OWN KEY</span></div>
+
+      <label class="form-label" for="custom-groq-key">Custom Groq API key <span>OPTIONAL</span></label>
+      <div class="api-key-input-wrap">
+        <input id="custom-groq-key" name="groqApiKey" type="password" inputmode="text" autocomplete="off" spellcheck="false" placeholder="gsk_••••••••••••••••••••••••" aria-describedby="api-key-help">
+        <button class="reveal-key-button" id="toggle-key-visibility" type="button" aria-label="Show API key" aria-pressed="false">SHOW</button>
+      </div>
+      <p class="field-help" id="api-key-help">Your key is stored only in this browser's local storage and sent directly to Groq when you use the custom provider. Never enter a key on a shared or untrusted device.</p>
+      <p class="config-error" id="config-error" role="alert" hidden></p>
+
+      <div class="config-actions">
+        <button class="button-secondary" id="reset-cloud-relay" type="button">Use Cloud Relay</button>
+        <button class="button-primary" id="save-ai-config" type="submit">Save Configuration</button>
+      </div>
+      <div class="config-security-note"><span aria-hidden="true">◈</span> Provider: <strong id="config-provider-label">STELLCHAT CLOUD RELAY</strong></div>
+    </form>
+  </dialog>
+
+  <div class="toast-region" id="toast-region" role="status" aria-live="polite" aria-atomic="true"></div>
+</body>
+</html>
